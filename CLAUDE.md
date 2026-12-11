@@ -155,7 +155,8 @@ What pbs itself must get right:
   by one, and a stream quiet but for pings held for over five minutes. `index.html` comes back `no-cache`
   (Cloudflare `DYNAMIC`), the assets `max-age=31536000, immutable`.
 - **The log file format is a contract with the log-retention stack.** On the Mini, Grafana Alloy follows
-  `deployment/logs/pbs.log` into Loki (30 days, Grafana as the UI; manual: "Log retention — Loki + Grafana").
+  `deployment/logs/pbs.log` into Loki (183 days since 2026-12-11, Grafana as the UI; manual: "Log retention — Loki +
+  Grafana").
   It reuses publicbackend's parser, which works only while these three things stay true:
   - **The live file keeps its fixed name and rolled files get another.** Alloy reads exactly one file, never a
     glob; if it also matched the rolled files, every day would be stored twice. Boot's default rolling
@@ -169,6 +170,13 @@ What pbs itself must get right:
     entry before them, which is how a stack trace stays one entry. Boot does this already.
 
   Lines reach Grafana within seconds. Until 2026-10-30 they could be hours late — see "After the project".
+- **`HeartbeatJob` logs `Heartbeat` at INFO every 15 minutes** (`fixedRate`, the first at startup), through the normal
+  logger and so into `pbs.log`, where Loki has it as `service="pbs"`. pbs can go days without a line, so silence proves
+  nothing; the Grafana *Health* dashboard and alert rules (scripts repo, `observability/`) treat a missing heartbeat as
+  "down or stuck". Keep the text exactly `Heartbeat`, and keep it on the normal logger and appender, never a separate
+  one: it proves the whole chain (app → file → Alloy → Loki) and that the scheduler still gets a thread — pbs has
+  Spring's default scheduler of one thread, shared with `SseHeartbeatJob`, `ReceiptExpiryJob` and
+  `DashboardRefreshJob`. Not to be confused with `SseHeartbeatJob`, the 20-second ping on the browsers' event streams.
 
 ## Authentication
 
